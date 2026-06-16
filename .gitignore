@@ -1,0 +1,22 @@
+# Downloaded BT-Settl grid (100s of MB, fetched manually from SVO -- never committed)
+grid/
+
+# Interpolator output SEDs and comparison figures
+*.txt
+!requirements.txt
+*.png
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+
+# Claude Code machine-local settings
+.claude/
+
+# Handoff doc (kept local, not part of the public repo)
+stellar-spectra-interp-HANDOFF.md
