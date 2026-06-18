@@ -26,10 +26,10 @@ in the SED's provenance header as light grey lines, so you can see the envelope
 the interpolation sits inside.
 
 Usage:
-  python plot_sed.py interp_out.txt
-  python plot_sed.py interp_out.txt --corners --grid ./grid
-  python plot_sed.py k2-18_linear.txt k2-18_log.txt --out k2-18.png
-  python plot_sed.py *.txt --log-x --xlim 0.1 5 --out seds.png
+  python plot_sed.py spectra/interp_out.txt
+  python plot_sed.py spectra/interp_out.txt --corners --grid ./grid
+  python plot_sed.py spectra/k2-18_linear.txt spectra/k2-18_log.txt --out plots/k2-18.png
+  python plot_sed.py spectra/*.txt --log-x --xlim 0.1 5 --out plots/seds.png
 """
 
 import argparse
@@ -317,6 +317,9 @@ def make_plot(seds, out_path, log_x=False, log_y=False, xlim=(0.0, 6.0),
     ax.grid(alpha=0.3, which="major")
     ax.grid(alpha=0.12, which="minor")
 
+    parent = os.path.dirname(out_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     fig.tight_layout()
     fig.savefig(out_path, dpi=130)
     print(f"[done] wrote figure -> {out_path}")
@@ -327,8 +330,8 @@ def _parse_args(argv):
         description="Plot one or more generated BT-Settl SED text files.")
     p.add_argument("seds", nargs="+", metavar="SED",
                    help="2-column SED text file(s) to plot (overlaid)")
-    p.add_argument("--out", default="sed.png",
-                   help="output figure path (default: sed.png)")
+    p.add_argument("--out", default="plots/sed.png",
+                   help="output figure path (default: plots/sed.png)")
     p.add_argument("--log-x", action="store_true",
                    help="use a log wavelength axis (default: linear)")
     p.add_argument("--log-y", action="store_true",

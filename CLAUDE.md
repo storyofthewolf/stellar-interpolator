@@ -19,13 +19,18 @@ btsettl_io.py      data layer: filename decode, file reader, grid index,
                    bracketing + pinning. No interpolation, no ExoRT.
 interp_btsettl.py  core: 8-corner trilinear interp, --method {linear,log},
                    --pin, provenance header, CLI. Imports btsettl_io.
-compare_methods.py linear-vs-log difference plot + report. Imports both.
+compare_methods.py linear-vs-log difference plot + report. Imports
+                   btsettl_io + interp_btsettl, and reuses plot_sed.smooth_spectrum
+                   so its figure matches plot_sed.py's style (linear axes, bold
+                   smoothed trace over faint raw line).
 plot_sed.py        plot already-generated SED text files (overlay). Standalone:
                    no grid/interp import; reuses the skip-non-numeric reader.
 ingest_grid.py     organize manual SVO downloads into grid/, alpha filter,
                    coverage/holes report. Imports btsettl_io.
 tests/             18 tests, run standalone or via pytest.
 grid/              the downloaded BT-Settl files (GITIGNORED, ~3.8 GB).
+spectra/           generated SED text files (default --out dir, GITIGNORED).
+plots/             generated figures (default --out dir, GITIGNORED).
 ```
 
 ## Key design decisions / invariants
@@ -59,6 +64,9 @@ grid/              the downloaded BT-Settl files (GITIGNORED, ~3.8 GB).
   provenance header (package, Teff/logg/meta/alpha, method, corner files, pins)
   precedes them. Every header line starts with `#` so ExoRT's
   `makeStellarSpectrum_fromSED.py` auto-skips it (verified end-to-end).
+- **Output goes to `spectra/` (SEDs) and `plots/` (figures) by default.** The
+  three writers (`write_sed`, both `make_plot`s) `os.makedirs(parent)` so any
+  `--out` with a folder Just Works; a bare filename still writes to CWD.
 
 ## File format scope
 
@@ -86,18 +94,35 @@ NOT a complete product:
 - No regression diff against the original IDL `k2-18.txt` (that reference output
   is gone); correctness is covered by a synthetic closed-form trilinear test.
 
-## Session handoff (last updated 2026-06-15)
+## Session handoff (last updated 2026-06-18)
 
-Repo built this session from `stellar-spectra-interp-HANDOFF.md`. State:
-- Core interp + log/linear methods + compare tool: done, tested.
-- Pinning + actionable missing-corner errors: done, tested.
-- Provenance header on output SEDs: done, verified ExoRT skips it.
-- Real grid ingested and COPIED (not symlinked) into `grid/` — self-contained,
-  ~3.8 GB, gitignored. Source download at `~/Downloads/models_1781575945/` can
-  be deleted.
-- Initial git commit made on `main`. GitHub remote NOT yet created (`gh` CLI not
-  installed; user will create a PUBLIC repo and push manually).
-- `.gitignore` excludes grid/, output *.txt/*.png, .claude/, and the handoff doc.
+**Previous session (2026-06-15):** Core interp + log/linear methods + compare
+tool, pinning + actionable errors, provenance header, real grid ingested and
+gitignored.
 
-Next likely steps: create+push GitHub remote; optionally add SOCRATES input
-format support; widen [M/H]/logg coverage if novel targets need it.
+**This session (2026-06-18):**
+- Restyled `compare_methods.py`'s figure to match `plot_sed.py`: linear axes,
+  each spectrum a bold boxcar-smoothed trace over its faint raw line, matching
+  grid alphas. Reuses `plot_sed.smooth_spectrum`. Added `--xlim`,
+  `--smooth-window`, `--no-smooth` flags mirroring `plot_sed.py`.
+- Reorganized output: figures default to `plots/`, SEDs to `spectra/` (both
+  gitignored via `plots/*` + `plots/.gitkeep` so the empty dirs stay tracked).
+  All three writers `os.makedirs(parent)`. Moved existing artifacts in. Updated
+  README/DEVELOPER_NOTES usage examples and defaults.
+
+**Earlier session (2026-06-17):**
+- Added `plot_sed.py`: standalone SED plotter for already-generated files.
+  Reads any 2-column SED (raw SVO or our output). Linear axes by default
+  (wavelength 0–6 µm with 1/0.1 µm ticks), boxcar-smoothed overlays
+  (default 0.02 µm window, tunable or disabled), and optional corner-model
+  envelope overlay via `--corners`. Single SED is drawn black for contrast.
+- Enhanced `interp_btsettl.py` verbose report: now prints all three axis
+  brackets (Teff, logg, [M/H]), collapses endpoint/single-node cases to
+  "(single node)" for clarity, reports corner count, and replaces ambiguous
+  "ref" with explicit `[wav-ref]` explanation. New `--list-files` flag
+  prints full path of every corner used (forced even under `-q`).
+- Committed commit `9183449` to `main` (merged from branch, then fast-forward
+  merge to main). GitHub remote now exists; repo is public and pushed.
+
+Next likely steps: optionally add SOCRATES input format support; widen
+[M/H]/logg coverage if novel targets need it.

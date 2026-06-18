@@ -16,7 +16,7 @@ python interp_btsettl.py --teff T --feh M --logg G [options]
 | `--logg` | surface gravity log(cm/s²) (required …) |
 | `--method {linear,log}` | blend in linear flux (IDL-native) or log10 flux |
 | `--grid DIR` | grid directory (default ./grid) |
-| `--out FILE` | output 2-column SED |
+| `--out FILE` | output 2-column SED (default `spectra/interp_out.txt`; parent dir auto-created) |
 | `--flux-floor F` | floor for log-space blend (default 1e-99) |
 | `--pin AXIS` | clamp axis to nearest node when data missing; repeatable; `Teff\|logg\|feh\|[M/H]\|all` |
 | `--list-files` | list the full path of every corner file used (forces output even under `-q`) |
@@ -28,15 +28,19 @@ file (same dual CLI/settings pattern as ExoRT python tools).
 ### compare_methods.py
 ```
 python compare_methods.py --teff T --feh M --logg G [--grid DIR] [--out PNG] [--flux-floor F] [--pin AXIS]
+                          [--xlim LO HI] [--smooth-window UM | --no-smooth]
 ```
 Runs both methods, prints a band-by-band percent-diff report, writes a 2-panel
-figure (SEDs overlaid in log flux; percent diff vs wavelength).
+figure styled like `plot_sed.py` (linear axes; each spectrum a bold smoothed
+trace over its faint raw line; SEDs overlaid on top, percent diff below).
+`--out` defaults to `plots/compare_methods.png` (parent dir auto-created).
 
 ### plot_sed.py
 ```
 python plot_sed.py SED [SED ...] [--out PNG] [--log-x] [--log-y] [--xlim LO HI]
                    [--corners [--grid DIR]] [--smooth-window UM | --no-smooth] [--title T]
 ```
+`--out` defaults to `plots/sed.png` (parent dir auto-created).
 Plots one or more **already-generated** SED text files (flux vs wavelength,
 overlaid). Reads the same skip-non-numeric-line contract as the loader, so it
 also opens raw SVO / solar-style SEDs. A single file uses its provenance header

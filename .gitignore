@@ -1,10 +1,21 @@
 # Downloaded BT-Settl grid (100s of MB, fetched manually from SVO -- never committed)
 grid/
 
-# Interpolator output SEDs and comparison figures
+# Interpolator output SEDs (spectra/) and comparison figures (plots/).
+# These land in dedicated folders now, but keep the broad globs too so a
+# stray artifact written to the repo root still stays out of version control.
 *.txt
 !requirements.txt
 *.png
+# Ignore the contents of the output folders (not the folders themselves, so the
+# .gitkeep placeholders below keep the layout tracked).
+spectra/*
+plots/*
+!spectra/.gitkeep
+!plots/.gitkeep
+
+# ExoRT/ExoCAM build products (binned n68 netCDFs + confirmation plots).
+exort_n68/
 
 # Python
 __pycache__/

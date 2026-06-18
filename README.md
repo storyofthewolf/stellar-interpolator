@@ -104,10 +104,10 @@ isn't a missing download, the archive simply doesn't provide those models.
 
 ```
 python interp_btsettl.py --teff 3457 --feh 0.123 --logg 4.79044 \
-    --method linear --grid ./grid --out k2-18_linear.txt
+    --method linear --grid ./grid --out spectra/k2-18_linear.txt
 
 python interp_btsettl.py --teff 3457 --feh 0.123 --logg 4.79044 \
-    --method log    --grid ./grid --out k2-18_log.txt
+    --method log    --grid ./grid --out spectra/k2-18_log.txt
 ```
 
 | method | blend space | notes |
@@ -180,7 +180,7 @@ nearest available node** and interpolate the others normally:
 ```
 # Teff and logg still interpolate; [M/H] clamps to the nearest available node
 python interp_btsettl.py --teff 2350 --feh 0.2 --logg 4.8 \
-    --pin feh --grid ./grid --out cool_star.txt
+    --pin feh --grid ./grid --out spectra/cool_star.txt
 ```
 
 `--pin` is repeatable and accepts `Teff`, `logg`, `feh` (= `[M/H]`), or `all`
@@ -201,7 +201,7 @@ Teff × logg × [M/H] product so you know what to download next.
 
 ```
 python compare_methods.py --teff 3457 --feh 0.123 --logg 4.79044 \
-    --grid ./grid --out compare_k2-18.png
+    --grid ./grid --out plots/compare_k2-18.png
 ```
 
 Produces a figure (both SEDs + percent difference vs wavelength) and a
@@ -219,9 +219,9 @@ the spectrum is closer to linear.
 ## 4. Plot a generated SED
 
 ```
-python plot_sed.py interp_out.txt --out sed.png
-python plot_sed.py interp_out.txt --corners --grid ./grid --out sed.png
-python plot_sed.py k2-18_linear.txt k2-18_log.txt --xlim 0.1 5 --out k2-18.png
+python plot_sed.py spectra/interp_out.txt --out plots/sed.png
+python plot_sed.py spectra/interp_out.txt --corners --grid ./grid --out plots/sed.png
+python plot_sed.py spectra/k2-18_linear.txt spectra/k2-18_log.txt --xlim 0.1 5 --out plots/k2-18.png
 ```
 
 Plots flux vs wavelength for any SED file the interpolator wrote (pass several
@@ -257,6 +257,8 @@ This is the quick "what does the output look like" view; use
 | `ingest_grid.py`    | organize manually-downloaded files into `./grid/`, report holes |
 | `tests/`            | filename / bracket / blend / closed-form trilinear regression |
 | `grid/`             | the downloaded BT-Settl files (**gitignored**) |
+| `spectra/`          | generated SED text files land here by default (**gitignored**) |
+| `plots/`            | generated figures land here by default (**gitignored**) |
 
 ---
 

@@ -30,7 +30,7 @@ arbitrary -- downstream tools renormalize.
 
 Usage (CLI):
   python interp_btsettl.py --teff 3457 --feh 0.123 --logg 4.79044 \
-      --method linear --grid ./grid --out k2-18_linear.txt
+      --method linear --grid ./grid --out spectra/k2-18_linear.txt
 
 There is also a USER SETTINGS block below, mirroring the ExoRT python tools'
 dual CLI/settings pattern -- edit it and run with no args if you prefer.
@@ -55,7 +55,7 @@ USER_SETTINGS = dict(
     logg=4.79044,       # log(cm/s^2)
     method="log",       # "linear" or "log"
     grid="./grid",      # directory holding the BT-Settl files
-    out="interp_out.txt",
+    out="spectra/interp_out.txt",
     flux_floor=1e-99,   # floor for log-space blending (guards zeros/negatives)
     pin=(),             # axes allowed to clamp to nearest node when data is
                         # missing: any of ("Teff", "logg", "[M/H]")
@@ -335,6 +335,9 @@ def write_sed(path, wav, flux, provenance=None):
     then E17.6 = flux in 17 cols, 6 significant decimals. This matches the
     existing ExoRT/data/solar/raw examples so the data rows look identical.
     """
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     with open(path, "w") as fh:
         if provenance is not None:
             fh.write(provenance_header(provenance))
