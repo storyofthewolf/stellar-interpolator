@@ -20,6 +20,8 @@ btsettl_io.py      data layer: filename decode, file reader, grid index,
 interp_btsettl.py  core: 8-corner trilinear interp, --method {linear,log},
                    --pin, provenance header, CLI. Imports btsettl_io.
 compare_methods.py linear-vs-log difference plot + report. Imports both.
+plot_sed.py        plot already-generated SED text files (overlay). Standalone:
+                   no grid/interp import; reuses the skip-non-numeric reader.
 ingest_grid.py     organize manual SVO downloads into grid/, alpha filter,
                    coverage/holes report. Imports btsettl_io.
 tests/             18 tests, run standalone or via pytest.

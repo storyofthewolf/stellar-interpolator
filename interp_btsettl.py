@@ -82,7 +82,7 @@ def blend(lo_spec, hi_spec, frac, method, flux_floor):
 
 
 def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
-                pin=(), verbose=True):
+                pin=(), verbose=True, list_files=False):
     """Trilinearly interpolate the grid to (teff, feh, logg).
 
     Returns (wav, flux) with wav in Angstrom on the reference (lowest available
@@ -101,6 +101,9 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
     cannot be bracketed raises an actionable error naming the nearest available
     nodes. (Pinning a still-bracketable axis has no effect -- it only kicks in
     when data is genuinely missing.)
+
+    `list_files` (implies verbose output) additionally prints the full path of
+    every corner file used in the blend.
     """
     pin = set(pin)
     pinned_axes = set()  # which axes actually got pinned (for the report)
@@ -119,7 +122,10 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
 
     # Recursively resolve logg (per Teff) then [M/H] (per Teff,logg), loading and
     # resampling each leaf spectrum onto the reference wavelength grid.
-    state = {"wav_ref": None, "ref_node": None}
+    # logg_bracket / meta_bracket capture the first bracket each axis makes (for
+    # the verbose report); they're recorded as (lo, hi, frac).
+    state = {"wav_ref": None, "ref_node": None,
+             "logg_bracket": None, "meta_bracket": None}
     corners_used = []  # GridNodes actually read, in load order (for provenance)
 
     def leaf_spectrum(tv, gv, mv):
@@ -165,6 +171,8 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
             metas, feh, "[M/H]", "[M/H]" in pin)
         if m_pin:
             pinned_axes.add("[M/H]")
+        if state["meta_bracket"] is None:
+            state["meta_bracket"] = (m_lo, m_hi, m_f)
         lo = leaf_spectrum(tv, gv, m_lo)
         hi = lo if m_lo == m_hi else leaf_spectrum(tv, gv, m_hi)
         return blend(lo, hi, m_f, method, flux_floor)
@@ -176,6 +184,8 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
             loggs, logg, "logg", "logg" in pin)
         if g_pin:
             pinned_axes.add("logg")
+        if state["logg_bracket"] is None:
+            state["logg_bracket"] = (g_lo, g_hi, g_f)
         lo = resolve_meta(tv, g_lo)
         hi = lo if g_lo == g_hi else resolve_meta(tv, g_hi)
         return blend(lo, hi, g_f, method, flux_floor)
@@ -186,13 +196,6 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
     hi_spec = lo_spec if t_lo == t_hi else resolve_logg(t_hi)
     flux = blend(lo_spec, hi_spec, t_f, method, flux_floor)
 
-    if verbose:
-        print(f"[bracket] Teff {t_lo:g}->{t_hi:g} (f={t_f:.4f})  "
-              f"ref={os.path.basename(state['ref_node'].path)}")
-        if pinned_axes:
-            print(f"[pinned]  axes clamped to nearest available node "
-                  f"(no bracketing data): {sorted(pinned_axes)}")
-
     # De-dupe corner nodes (a slice that collapses reuses the same file) while
     # preserving load order, for the provenance header.
     seen = set()
@@ -201,6 +204,42 @@ def interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99,
         if node.key not in seen:
             seen.add(node.key)
             unique_corners.append(node)
+
+    if verbose:
+        def _fmt(axis, target, br):
+            # br = (lo, hi, frac). The axis effectively lands on a single node
+            # when lo==hi (one available node, or a pin) OR when the target sits
+            # exactly on a bracket endpoint (f==0 -> lo, f==1 -> hi): in all
+            # these cases no blending happens, so show it as a single node.
+            lo, hi, f = br
+            if lo == hi or f == 0.0:
+                return f"{axis} {lo:g} (single node)"
+            if f == 1.0:
+                return f"{axis} {hi:g} (single node)"
+            return f"{axis} {lo:g}->{hi:g} (f={f:.4f})"
+
+        print("[bracket] " + ";  ".join([
+            _fmt("Teff", teff, (t_lo, t_hi, t_f)),
+            _fmt("logg", logg, state["logg_bracket"]),
+            _fmt("[M/H]", feh, state["meta_bracket"]),
+        ]))
+        # 'ref' is the wavelength-grid reference: the first corner loaded, onto
+        # whose wavelength sampling every other corner is resampled (np.interp).
+        # It is NOT "the" output spectrum -- the output is the blend of all
+        # corners below. Name the corner count so that's unambiguous.
+        print(f"[corners] {len(unique_corners)} model(s) blended "
+              f"[M/H]->logg->Teff")
+        if list_files:
+            ref_path = state["ref_node"].path
+            for n in unique_corners:
+                tag = "  (wav-ref)" if n.path == ref_path else ""
+                print(f"[file]    Teff={n.teff:g} logg={n.logg:g} "
+                      f"[M/H]={n.meta:g}  {n.path}{tag}")
+        print(f"[wav-ref] all corners resampled onto the wavelength grid of "
+              f"{os.path.basename(state['ref_node'].path)}")
+        if pinned_axes:
+            print(f"[pinned]  axes clamped to nearest available node "
+                  f"(no bracketing data): {sorted(pinned_axes)}")
 
     provenance = dict(
         teff=teff, logg=logg, feh=feh, method=method,
@@ -321,6 +360,9 @@ def _parse_args(argv):
                         "bracketing data is missing for a slice. Repeatable; "
                         "one of Teff|logg|feh|[M/H]|all "
                         "(e.g. --pin feh --pin logg, or --pin all)")
+    p.add_argument("--list-files", action="store_true", dest="list_files",
+                   help="list the full path of every corner file used in the "
+                        "interpolation (forces progress output even with -q)")
     p.add_argument("-q", "--quiet", action="store_true",
                    help="suppress progress output")
     return p.parse_args(argv)
@@ -381,10 +423,13 @@ def main(argv=None):
 
     try:
         grid = SpectralGrid.from_dir(cfg["grid"])
+        # --list-files needs the verbose report block to run even under -q.
+        verbose = (not args.quiet) or args.list_files
         wav, flux, prov = interpolate(
             grid, cfg["teff"], cfg["feh"], cfg["logg"],
             method=cfg["method"], flux_floor=cfg["flux_floor"],
-            pin=normalize_pin(list(cfg["pin"])), verbose=not args.quiet)
+            pin=normalize_pin(list(cfg["pin"])), verbose=verbose,
+            list_files=args.list_files)
     except (ValueError, FileNotFoundError) as e:
         # Print the actionable message cleanly, without a Python traceback.
         print(f"[error] {e}", file=sys.stderr)

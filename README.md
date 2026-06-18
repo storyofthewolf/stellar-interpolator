@@ -145,6 +145,11 @@ You can also edit the **USER SETTINGS** block at the top of `interp_btsettl.py`
 and run with no arguments (the same dual CLI/settings pattern as ExoRT's python
 tools).
 
+Add `--list-files` to print the full path of every corner model blended into
+the result (with each one's Teff/logg/[M/H], and the wavelength-grid reference
+marked). It works even with `-q`, so it's a quick way to confirm exactly which
+grid files a request pulls in.
+
 ### Irregular / sparse grids, and pinning
 
 The grid does **not** have to be regularly spaced — nodes are auto-detected from
@@ -211,6 +216,36 @@ the spectrum is closer to linear.
 
 ---
 
+## 4. Plot a generated SED
+
+```
+python plot_sed.py interp_out.txt --out sed.png
+python plot_sed.py interp_out.txt --corners --grid ./grid --out sed.png
+python plot_sed.py k2-18_linear.txt k2-18_log.txt --xlim 0.1 5 --out k2-18.png
+```
+
+Plots flux vs wavelength for any SED file the interpolator wrote (pass several
+to overlay them; the legend is labelled from each file's provenance header).
+Both axes are **linear** by default, with wavelength framed to **0–6 µm** (the
+band that matters for RT / photochemistry; major ticks every 1 µm, minor every
+0.1 µm); `--log-x`, `--log-y`, and `--xlim LO HI` (microns) adjust them. A
+**boxcar-smoothed** line is drawn over each spectrum, with the raw noisy line
+faded behind it, so the SED shape is easy to follow — tune the window with
+`--smooth-window UM` (default 0.02 µm) or disable it with `--no-smooth`. It
+reads any 2-column SED, so it also opens the raw SVO files.
+
+`--corners` overlays the corner-model spectra named in the SED's provenance
+header (found under `--grid`, default `./grid`) as light thin grey lines. Where
+those grey lines spread away from the interpolated SED — typically in molecular
+band cores and the blue/UV falloff — is where the interpolation is doing the
+most work, giving you a visual sense of its accuracy. Zoom in with `--xlim`
+(e.g. `--xlim 0.5 1.5`) to see the spread clearly.
+
+This is the quick "what does the output look like" view; use
+`compare_methods.py` when you specifically want the linear-vs-log contrast.
+
+---
+
 ## Files
 
 | file | role |
@@ -218,6 +253,7 @@ the spectrum is closer to linear.
 | `btsettl_io.py`     | filename decode, file reader, grid index + bracketing |
 | `interp_btsettl.py` | core trilinear interpolation, `--method {linear,log}`, CLI |
 | `compare_methods.py`| linear-vs-log difference plot + report |
+| `plot_sed.py`       | plot/overlay already-generated SED text files |
 | `ingest_grid.py`    | organize manually-downloaded files into `./grid/`, report holes |
 | `tests/`            | filename / bracket / blend / closed-form trilinear regression |
 | `grid/`             | the downloaded BT-Settl files (**gitignored**) |

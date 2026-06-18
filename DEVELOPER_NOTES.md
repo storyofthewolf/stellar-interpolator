@@ -19,6 +19,7 @@ python interp_btsettl.py --teff T --feh M --logg G [options]
 | `--out FILE` | output 2-column SED |
 | `--flux-floor F` | floor for log-space blend (default 1e-99) |
 | `--pin AXIS` | clamp axis to nearest node when data missing; repeatable; `Teff\|logg\|feh\|[M/H]\|all` |
+| `--list-files` | list the full path of every corner file used (forces output even under `-q`) |
 | `-q/--quiet` | suppress progress output |
 
 Run with **no args** → falls back to the `USER_SETTINGS` dict at the top of the
@@ -30,6 +31,34 @@ python compare_methods.py --teff T --feh M --logg G [--grid DIR] [--out PNG] [--
 ```
 Runs both methods, prints a band-by-band percent-diff report, writes a 2-panel
 figure (SEDs overlaid in log flux; percent diff vs wavelength).
+
+### plot_sed.py
+```
+python plot_sed.py SED [SED ...] [--out PNG] [--log-x] [--log-y] [--xlim LO HI]
+                   [--corners [--grid DIR]] [--smooth-window UM | --no-smooth] [--title T]
+```
+Plots one or more **already-generated** SED text files (flux vs wavelength,
+overlaid). Reads the same skip-non-numeric-line contract as the loader, so it
+also opens raw SVO / solar-style SEDs. A single file uses its provenance header
+as the title; multiple files get a legend labelled from each header.
+
+Defaults: **both axes linear**, x 0–6 µm with major ticks every 1 µm + minor
+every 0.1 µm (linear-x only). The y-axis is framed `[0, peak·1.05]` from the SED
+flux *inside the x-window*. `--log-y` switches to a log flux axis (then framed
+to 8 decades below the in-window peak, so the floor rows ~1e-98 don't crush the
+SED into a band at the top). `--log-x` / `--xlim LO HI` (microns) override the rest.
+
+A **boxcar-smoothed** trace (default 0.02 µm window) is drawn over each SED and
+corner; the raw line fades to faint context behind it so the smoothed shape is
+readable through the line noise. `--smooth-window UM` tunes it; `--no-smooth`
+draws raw lines only at full weight.
+
+With `--corners` it reads the corner-model basenames out of each SED's
+provenance header, finds them under `--grid` (default `./grid`), and overlays
+them as light thin grey lines for context on the interpolation. Missing corner
+files (partial grid, or SED written without provenance) degrade to a warning +
+fewer lines, never an error. Does NOT otherwise touch the grid or interpolator
+(unlike `compare_methods.py`).
 
 ### ingest_grid.py
 ```
@@ -71,9 +100,11 @@ python ingest_grid.py --grid DIR --check        # report only, no ingest
 - `blend(lo_spec, hi_spec, frac, method, flux_floor)` — linear: `lo(1-f)+hi·f`;
   log: `10**(log lo·(1-f)+log hi·f)` with non-positive flux floored.
 - `interpolate(grid, teff, feh, logg, method="linear", flux_floor=1e-99, pin=(),
-  verbose=True)` → **(wav, flux, provenance)**. Resolves Teff→logg→[M/H]
-  hierarchically via nested `resolve_logg`/`resolve_meta`; `hole_check`
-  distinguishes fillable holes from archive gaps; collects `corners_used`.
+  verbose=True, list_files=False)` → **(wav, flux, provenance)**. Resolves
+  Teff→logg→[M/H] hierarchically via nested `resolve_logg`/`resolve_meta`;
+  `hole_check` distinguishes fillable holes from archive gaps; collects
+  `corners_used`. Verbose prints per-axis brackets + corner count; `list_files`
+  additionally prints each corner's full path (marking the wav-ref).
 - `_missing(grid, teff, logg, meta)` — raises actionable ValueError (expected
   filename + nearest nodes per axis + `ingest_grid.py --check` hint).
 - `provenance_header(provenance)` → `#`-commented header string.
@@ -88,6 +119,27 @@ python ingest_grid.py --grid DIR --check        # report only, no ingest
   both (drops deep-UV floor artifacts).
 - `report(...)` — per-band (FUV/NUV/vis/NIR/MIR) |percent diff| stats.
 - `make_plot(...)` — 2-panel figure; bottom panel y-clipped to 1st–99th pctile.
+
+### plot_sed.py
+- `read_sed(path)` → (wav, flux), sorted by wavelength. Data line = first token
+  parses as float; everything else (`#`/`;`/`!`/`*`/labels) skipped.
+- `label_from_header(path)` — summarizes our provenance header
+  (`teff/logg/meta/method`) into a legend label; falls back to the filename.
+- `corner_files_from_header(path)` — pulls the trailing `lte...` basenames off
+  the `#   Teff=… [M/H]=… …lte….txt` corner lines; `[]` if no such header.
+- `find_corner_spectra(sed_path, grid_dir)` — resolves those basenames against
+  a recursive `grid_dir` index and reads them → `[(basename, wav, flux)]`;
+  missing/unreadable corners warn + skip.
+- `smooth_spectrum(wav, flux, window_um)` → (wav_um, flux): boxcar-bins flux
+  onto a uniform `window_um`-wide grid (mean per occupied bin) — grid-spacing-
+  agnostic, unlike a fixed-N running mean. `window_um<=0` returns it unchanged.
+- `make_plot(seds, out_path, log_x=False, log_y=False, xlim=(0,6), title=None,
+  corners=None, smooth_um=0.02)` — overlays `(label, wav, flux)` SEDs; `corners`
+  drawn first as light grey background lines. With `smooth_um>0`, raw lines fade
+  and a bold smoothed line is drawn over each. Linear-x gets 1 µm major / 0.1 µm
+  minor tick locators. Y-range framed from the in-window SED peak:
+  `[0, peak·1.05]` linear, `peak·[1e-8, 3]` log; non-positive flux dropped on
+  the log-y path.
 
 ### ingest_grid.py
 - `find_btsettl_files(src, alpha=0.0)` — recursive; alpha=None keeps all.
